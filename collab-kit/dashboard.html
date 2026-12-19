@@ -1,0 +1,918 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跨平台智能体协作 · 实时看板</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --panel2: #1d2638; --line: #2a3550;
+    --text: #e6ebf5; --muted: #8d9bb5; --accent: #4f8cff; --ok: #35c07f; --warn: #f0b429; --bad: #f2545b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px; border-bottom: 1px solid var(--line); background: #121829; position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.off { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .meta { color: var(--muted); font-size: 12px; }
+  main { padding: 18px 22px 40px; max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; align-items: stretch; }
+  .card, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .panel h2 { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: #cfe0ff; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; }
+  .panel h2 small { color: var(--muted); font-weight: 400; font-size: 12px; }
+  .agent-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; line-height: 1.5; }
+  .agent-name .aid { font-weight: 700; font-size: 15px; white-space: nowrap; flex: 0 0 auto; }
+  .badge { display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px; border-radius: 999px; font-size: 12px; line-height: 1.5; white-space: nowrap; flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel2); }
+  .badge.ok { color: var(--ok); border-color: #1f5c44; }
+  .badge.bad { color: var(--bad); border-color: #6a2730; }
+  .badge.warn { color: var(--warn); border-color: #6b5420; }
+  .badge.blue { color: var(--accent); border-color: #27457d; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .badge.lead { color: #ffd76a; border-color: #806722; background: #2f2710; }
+  .agent-sub { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.7; overflow-wrap: anywhere; }
+  .agent-sub code { word-break: break-all; }
+  .task { padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .task:last-child { border-bottom: none; }
+  .task-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tid { font-weight: 700; color: #cfe0ff; }
+  .towner { color: var(--muted); font-size: 12px; }
+  .tnote { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .bar { height: 6px; background: #232d45; border-radius: 999px; overflow: hidden; margin-top: 7px; }
+  .bar > i { display: block; height: 100%; background: linear-gradient(90deg, #3b73ff, #6ea8ff); border-radius: 999px; transition: width .4s; }
+  .bar.done > i { background: linear-gradient(90deg, #1e9d68, #47d195); }
+  .bar.blocked > i { background: linear-gradient(90deg, #b8323a, #f2545b); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  .feed { display: flex; flex-direction: column; gap: 8px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+  .item { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; }
+  .item .h { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .item .h b { color: #cfe0ff; }
+  .item .t { white-space: pre-wrap; word-break: break-word; line-height: 1.6; }
+  .empty { color: var(--muted); padding: 8px 0; }
+  .lock { display: flex; gap: 10px; flex-wrap: wrap; color: var(--muted); font-size: 12px; padding: 4px 0; }
+  .lock b { color: var(--text); }
+  .err { color: var(--bad); font-size: 12px; }
+  .flash { animation: flash .6s ease; }
+  @keyframes flash { from { background: #23375f; } to { background: var(--panel2); } }
+  .profile-name { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .profile-line { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+  .profile-line .k { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: #22304d; border: 1px solid #2f4670; color: #bcd4ff; }
+  .chip.ok { color: #7fe0b0; border-color: #1f5c44; background: #17352a; }
+  .chip.bad { color: #ff9aa1; border-color: #6a2730; background: #3a1c21; }
+  .chip.warn { color: #ffd27a; border-color: #6b5420; background: #3a2f14; }
+  .profile-note { color: var(--muted); font-size: 12px; margin-top: 6px; line-height: 1.6; }
+  .btn { cursor: pointer; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-family: inherit; }
+  .btn:hover { border-color: var(--accent); }
+  .btn.danger { color: #ffb3b7; border-color: #6a2730; }
+  .btn.danger:hover { border-color: var(--bad); background: #3a1c21; }
+  .btn.warnb { color: #ffd27a; border-color: #6b5420; }
+  .task-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
+  .warn-banner { display: none; background: #3a1c21; border: 1px solid #6a2730; border-radius: 12px; padding: 10px 16px; }
+  .warn-banner .warn-title { color: #ff9aa1; font-weight: 700; margin-bottom: 4px; }
+  .warn-item { color: #ffd7da; font-size: 13px; line-height: 1.8; }
+  .devbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .work-line { color: #9ec2ff; }
+  .bar.cancelled > i { background: linear-gradient(90deg, #555f78, #8d9bb5); }
+  .bar.staged > i { background: linear-gradient(90deg, #7a5c1a, #f0b429); }
+  .projbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; }
+  .proj { cursor: pointer; min-width: 220px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+  .proj:hover { border-color: var(--accent); }
+  .proj.active { border-color: var(--accent); background: #1d2a45; }
+  .proj .pt { font-weight: 700; }
+  .proj .pd { color: var(--muted); font-size: 12px; margin-top: 3px; line-height: 1.6; }
+  .card.editing { border-color: var(--accent); }
+  .field { margin-top: 7px; }
+  .field .k { display: block; color: var(--muted); font-size: 12px; margin-bottom: 3px; }
+  .inp { width: 100%; background: #121829; border: 1px solid var(--line); border-radius: 8px; color: var(--text); padding: 6px 8px; font-size: 12px; font-family: inherit; resize: vertical; }
+  .inp:focus { outline: none; border-color: var(--accent); }
+  .profile-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .topnav { position: sticky; top: 55px; z-index: 4; display: flex; gap: 8px; overflow-x: auto; padding: 10px 22px 0; background: #111726; border-bottom: 1px solid var(--line); }
+  .tab { cursor: pointer; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; padding: 8px 16px; border-radius: 10px 10px 0 0; border: 1px solid var(--line); border-bottom: none; background: var(--panel); color: var(--muted); font-size: 13px; font-weight: 700; margin-bottom: -1px; }
+  .tab:hover { color: var(--text); border-color: var(--accent); }
+  .tab.active { color: #fff; background: var(--panel2); border-color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+  .tab .tprog { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .tab.add { align-self: center; margin-bottom: 6px; border-radius: 9px; border-bottom: 1px solid var(--line); background: transparent; color: var(--accent); }
+  .tab.add:hover { background: #1d2a45; }
+  .proj-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .proj-head .ptitle { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .proj-head .pdesc { color: var(--muted); font-size: 13px; margin-top: 6px; line-height: 1.7; }
+  .proj-head .pstat { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .proj-models { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row2 { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row2 > * { flex: 1; min-width: 170px; }
+  .save-review { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #121a2c; font-size: 12px; line-height: 1.8; }
+.save-review.sr-warn-box { border-color: #ffb347; background: #2a1f10; }
+.save-review .sr-title.sr-warn-title { color: #ffcf7a; }
+  .save-review .sr-ok { color: #7fe0b0; }
+  .save-review .sr-wait { color: #ffd27a; }
+  .save-review .sr-stop { color: var(--muted); }
+  .save-review .sr-title { font-weight: 700; color: #cfe0ff; margin-bottom: 2px; }
+  .save-toast { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); z-index: 99; min-width: 360px; max-width: 86vw; text-align: center; padding: 22px 34px; border-radius: 16px; background: linear-gradient(135deg, #0f5132, #1c9c68); border: 2px solid #63e6a8; box-shadow: 0 14px 50px rgba(0,0,0,.55), 0 0 40px rgba(53,192,127,.45); color: #fff; animation: toastIn .35s ease; }
+  .save-toast .st-big { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+  .save-toast .st-sub { margin-top: 8px; font-size: 13px; opacity: .95; line-height: 1.7; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(-50%) scale(.92); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+  .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .closed-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .closed-box { max-width: 560px; text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 34px 36px; box-shadow: 0 16px 50px rgba(0,0,0,.45); }
+  .closed-ico { font-size: 44px; }
+  .closed-title { font-size: 24px; font-weight: 800; margin-top: 10px; color: #ffd7da; }
+  .closed-sub { color: var(--muted); font-size: 13px; line-height: 2; margin-top: 10px; }
+  .closed-sub code { color: #cfe0ff; }
+  .summon-btn { border-color: #4b8bff; background: #14284f; color: #cfe0ff; font-weight: 700; }
+  .summon-ok { color: #7fe0b0; }
+  .summon-wait { color: #ffcf7a; }
+  .summon-modal { position: fixed; inset: 0; z-index: 120; background: rgba(0,0,0,.62); display: none; align-items: center; justify-content: center; padding: 18px; }
+  .summon-box { width: 92vw; max-width: 780px; max-height: 88vh; overflow: auto; background: #141b2d; border: 1px solid #3d6fd6; border-radius: 14px; padding: 18px 20px; box-shadow: 0 18px 60px rgba(0,0,0,.6); }
+  .summon-title { font-size: 17px; font-weight: 800; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .summon-sub { color: var(--muted); font-size: 12px; line-height: 1.8; margin: 8px 0 10px; }
+  .summon-agents { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 10px; }
+  .summon-agent-row, .summon-watch-row { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #101728; cursor: pointer; }
+  .summon-watch-row { margin: 8px 0; }
+  .summon-res { margin-top: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #101728; }
+  .summon-res-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; font-size: 13px; }
+  .summon-prompt { font-family: ui-monospace, Consolas, monospace; font-size: 11px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="dot" id="live-dot"></span> 跨平台智能体协作 · 实时看板</div>
+  <div class="meta"><span id="gen-at">连接中…</span> ｜ <span>每 1.5 秒自动刷新</span> ｜ <span id="conn">—</span> <button class="btn danger" id="btn-close-platform" onclick="closePlatform()">⏹ 关闭协作体</button></div>
+</header>
+<div id="save-toast" class="save-toast" style="display:none"></div>
+<div id="summon-modal" class="summon-modal"></div>
+<nav class="topnav" id="proj-menu"><div class="tab active">加载中…</div></nav>
+<main>
+  <section class="warn-banner" id="warnings"></section>
+
+  <section class="panel" id="proj-empty" style="display:none">
+    <h2>暂无项目 <small>项目是一级菜单，每个项目都有自己独立的模型列表、开发者控制台、任务与汇报</small></h2>
+    <div class="empty">点击顶部「➕ 新建项目」，或在命令行运行 <code>node collab-kit\bus.mjs project create --id P-1 --title "项目名" --agents "gemini,doubao,chatgpt"</code>；任务用 <code>assign/task --project P-1</code> 归属。</div>
+  </section>
+
+  <div id="proj-view">
+    <section class="panel" id="proj-hero"><span class="empty">加载中…</span></section>
+
+    <section class="panel" id="proj-create-preview" style="display:none"></section>
+
+    <div id="proj-detail">
+    <section class="panel">
+      <h2>开发者控制台 <small id="dev-scope">仅作用于当前项目 · 操作实时生效 · 写入 control 事件（by developer）</small></h2>
+      <div class="devbar" id="dev-actions"><span class="empty">加载中…</span></div>
+    </section>
+
+    <section class="panel">
+      <h2>模型列表 <small id="agents-scope">当前项目独立的模型成员 · 状态来自心跳</small></h2>
+      <div class="cards" id="agents"><div class="card empty">加载中…</div></div>
+    </section>
+
+    <section class="panel">
+      <h2>任务看板 <small id="task-sum">—</small></h2>
+      <div id="tasks"><div class="empty">加载中…</div></div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel">
+        <h2>阶段汇报（给用户） <small>最新在前 · 当前项目</small></h2>
+        <div class="feed" id="reports"><div class="empty">加载中…</div></div>
+      </div>
+      <div class="panel">
+        <h2>最新消息 <small>最近 20 条，最新在前 · 当前项目</small></h2>
+        <div class="feed" id="messages"><div class="empty">加载中…</div></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>模型优势画像 <small>浏览器内直接编辑保存 · 仅显示当前项目的模型成员 · 写入 roster/agents.json 与 roster/ROSTER.md</small></h2>
+      <div style="margin-bottom:10px"><button class="btn" onclick="startNewProfile()">➕ 新增模型画像</button></div>
+      <div id="roster" class="cards"><div class="card empty">加载中…</div></div>
+    </section>
+
+    <section class="grid2">
+      <div class="panel">
+        <h2>文件锁 <small>当前项目相关</small></h2>
+        <div id="locks"><div class="empty">无</div></div>
+      </div>
+      <div class="panel">
+        <h2>阻塞 / 待用户裁决 <small>需要你拍板时看这里</small></h2>
+        <div id="blockers"><div class="empty">无</div></div>
+      </div>
+    </section>
+    </div>
+  </div>
+</main>
+
+<script>
+const TASK = {
+  todo: ['待开始', 'badge'], staged: ['📦 暂存待发布', 'badge warn'], queued: ['排队中', 'badge'], assigned: ['已派发', 'badge blue'], in_progress: ['进行中', 'badge blue'], review: ['待验收', 'badge warn'],
+  done: ['已完成', 'badge ok'], blocked: ['阻塞', 'badge bad'], cancelled: ['⛔ 已终止', 'badge bad']
+};
+const AG = { watching: ['🟢 在线 · 监听中', 'ok'], working: ['🔵 正在工作', 'blue'], idle: ['⚪ 空闲', ''], offline: ['⚫ 已停止工作', 'bad'] };
+const MODEL_CHOICES = [['doubao', '豆包 (Doubao)'], ['gemini', 'Antigravity-Gemini'], ['chatgpt', 'ChatGPT'], ['deepseek', 'DeepSeek Harness']];
+const LEAD_PROMPT_FILE = { doubao: 'prompts（主导模型提示词）/LEAD_PROMPT_doubao.md', gemini: 'prompts（主导模型提示词）/LEAD_PROMPT_gemini.md', chatgpt: 'prompts（主导模型提示词）/LEAD_PROMPT_chatgpt.md', deepseek: 'prompts（主导模型提示词）/LEAD_PROMPT_deepseek.md' };
+let platformClosed = false;
+const KINDS = new Set(['blocker', 'decision']);
+let lastMsgs = new Set();
+let lastReps = new Set();
+let selectedProject = localStorage.getItem('collab.selectedProject') || '';
+let lastProjects = [];
+let lastTasks = [];
+let lastState = null;
+let projectCreating = false;
+let projectEditing = false;
+let projectDraft = null;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function hhmmss(ts) {
+  const d = new Date(ts);
+  if (isNaN(d)) return '—';
+  const p = n => String(n).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function agoStr(ms) {
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return s + ' 秒前';
+  if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
+  return Math.floor(s / 3600) + ' 小时前';
+}
+
+function renderAgents(agents, s) {
+  const el = document.getElementById('agents');
+  const rosterModels = (lastState && lastState.roster && lastState.roster.models) || {};
+  const names = (s.p && s.p.agents) || [];
+  if (!names.length) { el.innerHTML = '<div class="card empty">当前项目尚未配置模型成员（点上方「✏️ 编辑项目」或顶部菜单的编辑按钮添加）</div>'; return; }
+  el.innerHTML = names.map(n => {
+    const base = (agents || {})[n];
+    const a = base || { online: false, display_state: 'idle', activity: `尚未上线（该项目下无 ${n} 的心跳；运行 watch.mjs --agent ${n} --project ${s.pid}）`, updated_ms: 0, updated_at: '' };
+    const workingTask = s.tasks.find(t => t.owner === n && t.status === 'in_progress');
+    let key = a.online ? (a.display_state || a.state) : 'offline';
+    if (a.online && workingTask) key = 'working';
+    const st = AG[key] || ['⚪ ' + key, ''];
+    const offlineReason = a.online ? '' : `（已停止：${a.age_sec != null ? a.age_sec + ' 秒无心跳' : '无心跳'}）`;
+    const work = workingTask
+      ? `<div class="work-line"><b>正在工作：</b>${esc(workingTask.id)} · ${esc(workingTask.title || '')}（${workingTask.progress || 0}%）</div>`
+      : '';
+    const dispName = (rosterModels[n] && rosterModels[n].display_name) || '';
+    const isLead = !!(s.p && s.p.lead === n);
+    const sm = (s.summons && s.summons[n]) || null;
+    const passiveSummon = !!(a.online && /已被主动召唤/.test(String(a.activity || '')));
+    const summonLine = sm
+      ? (passiveSummon
+          ? `<div class="work-line summon-wait">📣 已被主动召唤（${hhmmss(sm.at)} 由 ${esc(sm.by)}：${esc(sm.reason || '未填写原因')}）— 本地监听已待命，等待 ${esc(n)} 对话接管</div>`
+          : a.online
+            ? `<div class="work-line summon-ok">📣 已响应主动召唤（${hhmmss(sm.at)} 由 ${esc(sm.by)} 召唤${sm.reason ? '：' + esc(sm.reason) : ''}）</div>`
+            : `<div class="work-line summon-wait">📣 已于 ${hhmmss(sm.at)} 被 ${esc(sm.by)} 主动召唤${sm.reason ? '：' + esc(sm.reason) : ''} — 等待上线接管</div>`)
+      : '';
+    const summonBtn = (a.online && !sm) ? '' : `<div class="profile-actions">${a.online ? '' : `<button class="btn" onclick="openSummonModal('${esc(n)}')">📣 召唤上线</button>`}${sm ? `<button class="btn" onclick="copyLastSummonPrompt('${esc(n)}', this)">📋 复制召唤令</button>` : ''}</div>`;
+    return `<div class="card">
+      <div class="agent-name"><span class="aid">${esc(n)}</span>${isLead ? '<span class="badge lead">👑 主导模型</span>' : ''}${dispName && dispName !== n ? `<span class="badge blue">${esc(dispName)}</span>` : ''} <span class="badge ${st[1]}">${esc(st[0])}</span></div>
+      <div class="agent-sub">${work}${summonLine}${a.online ? '' : `<div class="work-line">${esc(offlineReason)}</div>`}当前活动：${esc(a.online ? (a.activity || '—') : a.activity || '—')}<br>最后心跳：${a.updated_ms ? agoStr(a.updated_ms) + '（' + hhmmss(a.updated_at) + '）' : '—'} ｜ 心跳命令：<code>bus.mjs heartbeat --agent ${esc(n)} --project ${esc(s.pid)} --state watching</code></div>${summonBtn}
+    </div>`;
+  }).join('');
+}
+
+function renderWarnings(warnings, s) {
+  const el = document.getElementById('warnings');
+  const allow = new Set((s.p && s.p.agents) || []);
+  const mine = (warnings || []).filter(w => allow.has(w.agent));
+  if (!mine.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block';
+  el.innerHTML = `<div class="warn-title">⚠ 停止工作警示（当前项目 · ${mine.length}）</div>` + mine.map(w => {
+    const pend = (w.pending_tasks || []).filter(id => s.taskIds.has(id));
+    return `<div class="warn-item">⚠ <b>${esc(w.agent)} 已停止工作</b>：${esc(w.reason)}${w.by ? `（by ${esc(w.by)}）` : ''}${pend.length ? ` ｜ <b>未完成任务：</b>${esc(pend.join(', '))}` : ''}</div>`;
+  }).join('');
+}
+
+function renderDevbar(controls, latestSave, tasks, s, review) {
+  controls = controls || {};
+  tasks = tasks || [];
+  const pid = s.pid;
+  const globalPaused = !!controls.dispatch_paused;
+  const projPaused = !!(controls.paused_projects && controls.paused_projects[pid]);
+  const paused = globalPaused || projPaused;
+  const staged = tasks.filter(t => t.status === 'staged').length;
+  const pending = tasks.filter(t => ['assigned', 'in_progress', 'blocked', 'review', 'queued'].includes(t.status)).length;
+  const agentNames = (s.p && s.p.agents) || [];
+  const offlineNames = agentNames.filter(n => !(s.agents && s.agents[n] && s.agents[n].online));
+  const summonList = Object.values((s.summons || {})).sort((a, b) => (b.at_ms || 0) - (a.at_ms || 0));
+  const summonSummary = summonList.length
+    ? ` ｜ 最近召唤：${summonList.slice(0, 3).map(x => `${esc(x.agent)}（${hhmmss(x.at)} by ${esc(x.by)}）`).join('、')}`
+    : '';
+  const saveLine = latestSave ? `本项目最近保存：${esc(latestSave.id)} @ ${hhmmss(latestSave.saved_at)}（by ${esc(latestSave.by || '—')}${latestSave.note ? '：' + esc(latestSave.note) : ''}）` : '本项目尚无保存点';
+  const pausedInfo = projPaused ? (controls.paused_projects[pid] || {}) : globalPaused ? { by: controls.dispatch_paused_by, reason: controls.dispatch_paused_reason } : null;
+  let reviewHtml = '';
+  if (review && review.save_id) {
+    const icons = { ok: ['✅', 'sr-ok'], pending: ['⏳', 'sr-wait'], abnormal: ['⚠️', 'sr-wait'], stopped: ['⚪', 'sr-stop'] };
+    const chips = (review.agents || []).map(a => {
+      const ic = icons[a.status] || ['⏳', 'sr-wait'];
+      return `<div class="${ic[1]}">${ic[0]} <b>${esc(a.agent)}</b>：${esc(a.label)}</div>`;
+    }).join('');
+    const abN = Number(review.abnormal_count) || 0;
+    const abNames = ((review.abnormal_agents && review.abnormal_agents.length) ? review.abnormal_agents : (review.agents || []).filter(a => a.status === 'abnormal').map(a => a.agent)).join(', ');
+    const pureSuccess = !!review.verified && abN === 0;
+    let title;
+    if (review.archived) {
+      if (pureSuccess) title = `✅ 保存成功（已随「一键恢复」归档）— ${esc(review.save_id)}（${review.ok_count}/${review.total}）`;
+      else if (review.verified && abN > 0) title = `⚠️ 已人工核查放行（含 ${abN} 个异常模型：${esc(abNames)}；非完整保存成功，已归档）`;
+      else if (abN > 0) title = `⚠️ 保存存在异常：${abN} 个模型未确认保存（${esc(abNames)}）— 上次审查已随「一键恢复」归档（未判成功）`;
+      else title = `💾 上次保存任务审查已随「一键恢复」归档（已确认 ${review.ok_count}/${review.total}，不再等待确认）`;
+    }
+    else if (pureSuccess) title = `✅ 保存成功 — 所有模型均已成功保存并停止运作（${review.ok_count}/${review.total}）`;
+    else if (review.verified && abN > 0) title = `⚠️ 已人工核查放行（含 ${abN} 个异常模型：${esc(abNames)}；非完整保存成功）— ${review.ok_count}/${review.total}`;
+    else if (review.all_ok) title = `💾 保存任务审查：全部模型已确认（${review.ok_count}/${review.total}），正在出具保存成功结论…`;
+    else if (abN > 0) title = `⚠️ 保存存在异常：${abN} 个模型未确认保存（${esc(abNames)}）｜已确认 ${review.ok_count}/${review.total}｜请主导核查，或核查后点击「已核查异常，归档放行」`;
+    else title = `💾 保存任务审查：已确认 ${review.ok_count}/${review.total} ｜ 等待：${esc(review.pending.join(', '))}`;
+    const warnState = !pureSuccess && (abN > 0 || (review.archived && !review.verified) || (review.verified && abN > 0));
+    const boxClass = warnState ? 'save-review sr-warn-box' : 'save-review';
+    const titleClass = warnState ? 'sr-title sr-warn-title' : 'sr-title';
+    const canAck = abN > 0 && !review.verified && (!review.pending || review.pending.length === 0);
+    const ackBtn = canAck ? `<div style="margin-top:6px"><button class="btn warnb" onclick="devAction('ack_save_abnormal')">⚠ 已核查异常，归档放行（不会显示绿色保存成功）</button></div>` : '';
+    reviewHtml = `<div class="${boxClass}" id="save-review"><div class="${titleClass}">${title} <span class="badge">${esc(review.save_id)}</span></div>${chips}${ackBtn}</div>`;
+  }
+  document.getElementById('dev-actions').innerHTML = `
+    <span class="badge ${paused ? 'warn' : 'ok'}">自动派发：${paused ? '⏸ 已暂停' : '▶ 运行中'}${globalPaused ? '（全局）' : (projPaused ? '（本项目）' : '')}</span>
+    ${pausedInfo ? `<span class="towner">${esc(pausedInfo.by || '')}：${esc(pausedInfo.reason || '—')}</span>` : ''}
+    <button class="btn ${paused ? '' : 'warnb'}" onclick="devAction('${paused ? 'resume_dispatch' : 'pause_dispatch'}')">${paused ? '▶ 恢复自动派发' : '⏸ 暂停自动派发'}</button>
+    <button class="btn" onclick="devAction('save_progress')">💾 保存任务</button>
+    <button class="btn" onclick="devAction('restore_session')">▶ 一键恢复任务</button>
+    <button class="btn" onclick="devAction('publish_staged')">📦 发布暂存任务${staged ? '（' + staged + '）' : ''}</button>
+    <button class="btn summon-btn" onclick="openSummonModal('__offline__')" ${offlineNames.length ? '' : 'disabled'}>📣 召唤离线模型${offlineNames.length ? '（' + offlineNames.length + '）' : '（无）'}</button>
+    <button class="btn" onclick="openSummonModal([])">📣 选择模型召唤…</button>
+    <span class="towner">本项目未完成任务 ${pending} 条 ｜ ${saveLine}${summonSummary}</span>
+    ${reviewHtml}
+    <span class="towner">以上操作只作用于当前项目（${esc(pid)}）；数据独立存放于 data/projects/${esc(pid)}/；任务行内：⛔ 终止任务 / ♻ 重新打开 / 📦 发布暂存。</span>`;
+}
+
+let saveToastTimer = null;
+function handleSaveToast(review) {
+  const el = document.getElementById('save-toast');
+  if (!el || !review || !review.save_id) return;
+  if (!review.verified || Number(review.abnormal_count) > 0) return;
+  const key = review.save_id + '@' + (review.verified_at || '');
+  if ((localStorage.getItem('collab.saveToastSeen') || '') === key) return;
+  localStorage.setItem('collab.saveToastSeen', key);
+  el.innerHTML = `<div class="st-big">✅ 保存成功</div><div class="st-sub">所有模型均已成功保存并停止运作（${review.ok_count}/${review.total}）<br>${esc(review.save_id)} ｜ ${esc(review.saved_at || '')}<br>本提示将在 5 秒后自动消失</div>`;
+  el.style.display = 'block';
+  if (saveToastTimer) clearTimeout(saveToastTimer);
+  saveToastTimer = setTimeout(() => { el.style.display = 'none'; el.innerHTML = ''; }, 5000);
+}
+
+async function devAction(action, id, confirmText) {
+  const payload = { action, by: 'developer' };
+  if (id) payload.id = id;
+  if (['pause_dispatch', 'resume_dispatch', 'save_progress', 'restore_session', 'publish_staged', 'ack_save_abnormal'].includes(action) && selectedProject) payload.project = selectedProject;
+  if (action === 'terminate_task') {
+    const r = window.prompt('终止原因（可留空）：', '');
+    if (r === null) return;
+    payload.reason = r;
+  } else if (action === 'save_progress') {
+    const r = window.prompt('保存说明（可选，如：阶段存档）：', '');
+    if (r === null) return;
+    payload.note = r;
+    confirmText = confirmText || `将只保存当前项目（${selectedProject}）的进度快照到 data/projects/${selectedProject}/saves/、暂停它的自动派发，并广播【保存进度】给所有模型保存收尾；随后自动进行保存任务审查，全部模型确认保存并停止后显示「保存成功」，确认？`;
+  } else if (action === 'restore_session') {
+    confirmText = confirmText || `将一键恢复当前项目（${selectedProject}）：恢复它的自动派发、广播【恢复任务】并自动唤起本地 watcher，确认？`;
+  } else if (action === 'ack_save_abnormal') {
+    confirmText = confirmText || `当前保存任务审查存在异常结束/未确认保存的模型。请确认你已亲自核查相关模型的任务保存点与文件后再放行。\n\n放行后会归档本次保存审查，但界面仍会显示橙色异常告警，不会显示绿色「保存成功」。确定继续？`;
+  } else if (action === 'publish_staged') {
+    confirmText = confirmText || (id ? `发布暂存任务 ${id}？` : `发布当前项目（${selectedProject}）的全部暂存任务？`);
+  }
+  if (confirmText && !window.confirm(confirmText)) return;
+  try {
+    const res = await fetch('/api/control', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await res.json();
+    if (!j.ok) window.alert('操作失败：' + (j.error || ('HTTP ' + res.status)));
+  } catch (e) {
+    window.alert('操作失败：' + e.message);
+  }
+  tick();
+}
+
+/* ---------- T-026：主动召唤其他模型 ---------- */
+const PLATFORM_URLS = {
+  doubao: 'https://www.doubao.com/chat/',
+  gemini: 'https://gemini.google.com/app',
+  chatgpt: 'https://chatgpt.com/',
+  deepseek: 'https://chat.deepseek.com/'
+};
+let summonResult = null;
+let summonPreset = new Set();
+
+function openSummonModal(preset) {
+  if (projectCreating || !selectedProject || !lastState) return;
+  const s = scopeOf(lastState);
+  const names = (s.p && s.p.agents) || [];
+  let presetArr = [];
+  if (preset === '__offline__') presetArr = names.filter(n => !(s.agents[n] && s.agents[n].online));
+  else if (Array.isArray(preset)) presetArr = preset;
+  else if (typeof preset === 'string' && preset) presetArr = [preset];
+  summonPreset = new Set(presetArr);
+  summonResult = null;
+  renderSummonModal();
+  const el = document.getElementById('summon-modal');
+  if (el) el.style.display = 'flex';
+}
+function closeSummonModal() {
+  const el = document.getElementById('summon-modal');
+  if (el) { el.style.display = 'none'; el.innerHTML = ''; }
+  summonResult = null;
+}
+function renderSummonModal() {
+  const el = document.getElementById('summon-modal');
+  if (!el) return;
+  const s = scopeOf(lastState || {});
+  const names = (s.p && s.p.agents) || [];
+  if (!summonResult) {
+    const rows = names.map(n => {
+      const a = (s.agents || {})[n];
+      const online = !!(a && a.online);
+      const checked = summonPreset.has(n) ? 'checked' : '';
+      const status = online ? '<span class="badge ok">🟢 在线</span>' : '<span class="badge bad">⚫ 离线</span>';
+      const info = online ? (a.activity || '—') : (a && a.activity ? '最后状态：' + a.activity : '从未上线');
+      return `<label class="summon-agent-row"><input type="checkbox" class="summon-agent" value="${esc(n)}" ${checked}> <b>${esc(n)}</b> ${s.p && s.p.lead === n ? '👑 主导模型 ' : ''}${status} <span class="towner">${esc(info)}</span></label>`;
+    }).join('');
+    el.innerHTML = `<div class="summon-box">
+      <div class="summon-title">📣 主动召唤模型回项目协作 <span class="badge blue">${esc(selectedProject)}</span></div>
+      <div class="summon-sub">召唤会：① 给目标模型写入一条专属 <b>kind=summon</b> 消息（它正在监听会立刻被唤醒）；② 对离线模型同时拉起本地 watcher 监听（心跳显示「📣 已被主动召唤，等待接管监听」）；③ 生成【召唤令】，若对方平台对话已关闭，整段复制粘贴过去即可立刻接上进度。</div>
+      <div class="summon-agents">${rows || '<div class="empty">当前项目暂无模型成员</div>'}</div>
+      <div class="field"><span class="k">召唤原因 / 要它马上做什么（会写进召唤消息与召唤令，可留空）</span><textarea class="inp" id="summon-reason" rows="2" placeholder="例如：T-026 需要 deepseek 回来验收；或所有离线模型上线继续项目"></textarea></div>
+      <label class="summon-watch-row"><input type="checkbox" id="summon-watch" checked> 同时为离线模型拉起本地监听 watcher（watch.mjs；对方若已在线则无需额外拉起）</label>
+      <div class="profile-actions"><button class="btn summon-btn" onclick="submitSummon()">📣 确认召唤</button><button class="btn" onclick="closeSummonModal()">取消</button></div>
+    </div>`;
+    return;
+  }
+  const r = summonResult;
+  const res = (r.results || []).map((x, i) => {
+    const badge = x.watcher_spawned
+      ? `<span class="badge ok">📣 已写入召唤消息 + 已拉起本地监听 pid=${esc(x.watcher_pid)}</span>`
+      : x.was_online
+        ? '<span class="badge ok">📣 在线，已写入召唤消息（监听将立刻被唤醒）</span>'
+        : `<span class="badge warn">📣 已写入召唤消息${x.watcher_error ? '（拉起监听失败：' + esc(x.watcher_error) + '）' : '（未拉起监听）'}</span>`;
+    return `<div class="summon-res">
+      <div class="summon-res-head"><b>${esc(x.agent)}</b> ${x.role === 'lead' ? '<span class="badge lead">👑 主导模型</span>' : '<span class="badge">辅助模型</span>'} ${badge}</div>
+      <textarea class="inp summon-prompt" id="summon-prompt-${i}" rows="10" readonly>${esc(x.prompt || '')}</textarea>
+      <div class="profile-actions"><button class="btn" id="summon-copy-${i}" onclick="copySummonPrompt(${i})">📋 复制召唤令</button>${PLATFORM_URLS[x.agent] ? `<button class="btn" onclick="openPlatform('${esc(x.agent)}')">🌐 打开 ${esc(x.agent)} 平台</button>` : ''}</div>
+    </div>`;
+  }).join('');
+  el.innerHTML = `<div class="summon-box">
+    <div class="summon-title">✅ 已发出主动召唤 <span class="badge blue">${esc(r.project || selectedProject)}</span> <span class="badge warn">${(r.results || []).length} 个模型</span></div>
+    <div class="summon-sub">目标模型的收件箱已写入专属召唤消息；离线模型已同步拉起本地 watcher。若对方平台对话已关闭，把对应【召唤令】整段复制粘贴到该平台对话即可立刻回到协作。</div>
+    ${res}
+    <div class="profile-actions"><button class="btn" onclick="closeSummonModal()">关闭</button><button class="btn" onclick="openSummonModal('__offline__')">📣 再次召唤离线模型</button></div>
+  </div>`;
+}
+async function submitSummon() {
+  const checked = Array.from(document.querySelectorAll('#summon-modal .summon-agent:checked')).map(x => x.value);
+  if (!checked.length) { window.alert('请至少勾选一个要召唤的模型（离线的模型默认已勾选）'); return; }
+  const reasonEl = document.getElementById('summon-reason');
+  const watchEl = document.getElementById('summon-watch');
+  const payload = { action: 'summon_agent', by: 'developer', project: selectedProject, agents: checked, reason: (reasonEl && reasonEl.value.trim()) || '', watch: !!(watchEl && watchEl.checked) };
+  try {
+    const res = await fetch('/api/control', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await res.json();
+    if (!j.ok) { window.alert('召唤失败：' + (j.error || ('HTTP ' + res.status))); return; }
+    summonResult = j;
+    renderSummonModal();
+    tick();
+  } catch (e) {
+    window.alert('召唤失败：' + e.message);
+  }
+}
+function copySummonPrompt(i) {
+  const ta = document.getElementById('summon-prompt-' + i);
+  const text = ta ? ta.value : ((summonResult && summonResult.results && summonResult.results[i] && summonResult.results[i].prompt) || '');
+  const btn = document.getElementById('summon-copy-' + i);
+  const done = () => { if (btn) { btn.textContent = '✅ 已复制召唤令'; setTimeout(() => { btn.textContent = '📋 复制召唤令'; }, 1600); } };
+  const fallback = () => {
+    try {
+      if (ta) { ta.focus(); ta.select(); }
+      const ok = document.execCommand('copy');
+      if (ok) done(); else window.alert('复制失败，请手动全选文本框内容复制');
+    } catch (e) { window.alert('复制失败，请手动全选文本框内容复制'); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+  else fallback();
+}
+function copyLastSummonPrompt(agent, btn) {
+  const s = scopeOf(lastState || {});
+  const list = (s.msgs || []).filter(m => m.kind === 'summon' && m.to === agent);
+  const m = list[list.length - 1];
+  if (!m) { window.alert('暂无该模型的召唤令'); return; }
+  const text = m.text || '';
+  const old = btn ? btn.textContent : '';
+  const done = () => { if (btn) { btn.textContent = '✅ 已复制召唤令'; setTimeout(() => { btn.textContent = old; }, 1600); } };
+  const fallback = () => {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (ok) done(); else window.alert('复制失败，请打开「选择模型召唤…」弹窗再次召唤并手动复制');
+    } catch (e) { window.alert('复制失败，请打开「选择模型召唤…」弹窗再次召唤并手动复制'); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+  else fallback();
+}
+function openPlatform(agent) {
+  const url = PLATFORM_URLS[agent];
+  if (!url) return;
+  window.open(url, '_blank', 'noopener');
+}
+
+/* ---------- 一级菜单：项目切换 + 独立配置 ---------- */
+function renderProjectMenu(projects) {
+  const el = document.getElementById('proj-menu');
+  projects = projects || [];
+  if (!projectCreating && (!selectedProject || !projects.some(p => p.id === selectedProject))) {
+    const pick = projects.find(p => p.status !== 'done' && p.status !== 'archived') || projects[0];
+    selectedProject = pick ? pick.id : '';
+    if (selectedProject) localStorage.setItem('collab.selectedProject', selectedProject);
+  }
+  const tabs = projects.map(p => `<div class="tab ${!projectCreating && selectedProject === p.id ? 'active' : ''}" onclick="selectProject('${esc(p.id)}')">🗂 ${esc(p.id)} · ${esc(p.title || '未命名')} <span class="tprog">${p.done_count}/${p.task_count} · ${p.progress}%${p.paused ? ' · ⏸' : ''}${p.status === 'done' ? ' · ✅' : ''}</span></div>`);
+  tabs.push(`<div class="tab add ${projectCreating ? 'active' : ''}" onclick="startNewProject()">➕ 新建项目</div>`);
+  el.innerHTML = tabs.join('');
+}
+function selectProject(id) {
+  selectedProject = id;
+  localStorage.setItem('collab.selectedProject', id);
+  projectCreating = false;
+  projectEditing = false;
+  projectDraft = null;
+  editingAgent = null;
+  editingDraft = null;
+  tick();
+}
+function startNewProject() {
+  projectCreating = true;
+  projectEditing = false;
+  projectDraft = { id: '', title: '', desc: '', status: 'active', agents: 'gemini, doubao, chatgpt, deepseek', lead: 'doubao' };
+  renderHero(null);
+  renderCreatePreview();
+  applyProjectModeView();
+}
+function startEditProject() {
+  const p = curProject();
+  if (!p) return;
+  projectCreating = false;
+  projectEditing = true;
+  projectDraft = { id: p.id, title: p.title || '', desc: p.desc || '', status: p.status || 'active', agents: (p.agents || []).join(', '), lead: p.lead || 'doubao' };
+  if (lastState) renderHero(scopeOf(lastState));
+}
+function updateProjectDraft(field, value) {
+  if (projectDraft) projectDraft[field] = value;
+  if (projectCreating) renderCreatePreview();
+}
+function parseDraftAgents(v) {
+  return String(v || '').split(/[,，、\s]+/).map(s => s.trim()).filter(Boolean);
+}
+// T-025：新建项目时显示「全新隔离看板预览」，绝不显示当前选中旧项目（如 P-1）的警示/模型/任务/保存记录
+function renderCreatePreview() {
+  const el = document.getElementById('proj-create-preview');
+  if (!el) return;
+  const d = projectDraft || {};
+  const agents = parseDraftAgents(d.agents);
+  const lead = d.lead || 'doubao';
+  el.innerHTML = `<div class="proj-head"><div>
+    <div class="ptitle">🆕 新项目独立看板（尚未保存） <span class="badge warn">全新隔离空间</span></div>
+    <div class="pdesc">保存后将为 <b>${esc(d.id || '（待填写编号）')} · ${esc(d.title || '未命名项目')}</b> 创建一套全新的独立协作平台：<b>新的主导模型、新的模型列表（独立心跳/警示）、新的开发者控制台、新的任务看板、新的阶段汇报与保存审查</b>，数据单独存放在 <code>data/projects/${esc(d.id || '&lt;项目编号&gt;')}/</code>。这里不会显示任何其他项目的警示、模型、任务或保存记录。</div>
+    <div class="pstat">👑 本项目主导模型：<b>${esc(lead)}</b>（由你在上方下拉选择） ｜ 对应主导提示词：<code>${esc(LEAD_PROMPT_FILE[lead] || 'prompts（主导模型提示词）/LEAD_PROMPT_<模型>.md')}</code></div>
+    <div class="proj-models"><span class="k" style="color:var(--muted);font-size:12px">本项目模型成员（全新，等待各平台新对话入驻后才有心跳）：</span>${agents.map(a => `<span class="chip ${a === lead ? 'warn' : ''}">${a === lead ? '👑 ' : ''}${esc(a)}</span>`).join('') || '<span class="k">—</span>'}</div>
+    <div class="pstat">任务看板：保存项目后从空白开始（暂无任务） ｜ 开发者控制台与保存任务审查：独立于其他项目。</div>
+  </div></div>`;
+}
+function applyProjectModeView() {
+  const creating = !!projectCreating;
+  const pv = document.getElementById('proj-create-preview');
+  const pd = document.getElementById('proj-detail');
+  const wr = document.getElementById('warnings');
+  if (creating) closeSummonModal();
+  if (pv) pv.style.display = creating ? '' : 'none';
+  if (pd) pd.style.display = creating ? 'none' : '';
+  if (creating && wr) { wr.style.display = 'none'; wr.innerHTML = ''; }
+}
+function cancelProjectForm() {
+  projectCreating = false;
+  projectEditing = false;
+  projectDraft = null;
+  tick();
+}
+async function saveProjectForm() {
+  if (!projectDraft) return;
+  const id = String(projectDraft.id || '').trim();
+  if (!id) { window.alert('请填写项目编号（如 P-2）'); return; }
+  const payload = { action: 'save_project', by: 'developer', create: projectCreating, project: id, id, title: projectDraft.title, desc: projectDraft.desc, status: projectDraft.status, agents: projectDraft.agents, lead: projectDraft.lead || 'doubao' };
+  try {
+    const res = await fetch('/api/control', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await res.json();
+    if (!j.ok) { window.alert('保存失败：' + (j.error || ('HTTP ' + res.status))); return; }
+    projectCreating = false;
+    projectEditing = false;
+    projectDraft = null;
+    selectedProject = id;
+    localStorage.setItem('collab.selectedProject', id);
+  } catch (e) {
+    window.alert('保存失败：' + e.message);
+  }
+  tick();
+}
+
+function renderHero(s) {
+  const el = document.getElementById('proj-hero');
+  if (projectCreating || projectEditing) {
+    const d = projectDraft || { id: '', title: '', desc: '', status: 'active', agents: '', lead: 'doubao' };
+    const leadOpts = [...MODEL_CHOICES];
+    if (d.lead && !leadOpts.some(([v]) => v === d.lead)) leadOpts.push([d.lead, d.lead]);
+    el.innerHTML = `<div class="proj-head"><div><div class="ptitle">${projectCreating ? '➕ 新建项目' : '✏️ 编辑项目'} <span class="badge warn">编辑中</span></div></div></div>
+      ${projectCreating ? `<div class="field"><span class="k">项目编号（必填，字母/数字/下划线/短横线，如 P-2）</span><input class="inp" value="${esc(d.id)}" oninput="updateProjectDraft('id', this.value)" placeholder="P-2"></div>` : ''}
+      <div class="field"><span class="k">项目名称（必填）</span><input class="inp" value="${esc(d.title)}" oninput="updateProjectDraft('title', this.value)" placeholder="如 官网改版协作"></div>
+      <div class="field"><span class="k">说明</span><input class="inp" value="${esc(d.desc)}" oninput="updateProjectDraft('desc', this.value)" placeholder="这个项目的目标（可选）"></div>
+      <div class="field"><span class="k">👑 主导模型（由开发者从四个模型中选择：主导模型负责与开发者沟通确定开发方向、依据模型优势派发任务、整合与验收项目、对辅助模型提出批评与改进意见并给予鼓励，同时亲自承担自己擅长的工作）</span><select class="inp" onchange="updateProjectDraft('lead', this.value)">${leadOpts.map(([v, lab]) => `<option value="${esc(v)}" ${(d.lead || 'doubao') === v ? 'selected' : ''}>${esc(lab)}（${esc(v)}）</option>`).join('')}</select></div>
+      <div class="row2">
+        <div class="field"><span class="k">模型成员列表（本项目专属，逗号/顿号分隔）</span><input class="inp" value="${esc(d.agents)}" oninput="updateProjectDraft('agents', this.value)" placeholder="gemini, doubao, chatgpt, deepseek"></div>
+        <div class="field"><span class="k">状态</span><select class="inp" onchange="updateProjectDraft('status', this.value)"><option value="active" ${d.status === 'active' ? 'selected' : ''}>active 进行中</option><option value="done" ${d.status === 'done' ? 'selected' : ''}>done 已收官</option><option value="archived" ${d.status === 'archived' ? 'selected' : ''}>archived 已归档</option></select></div>
+      </div>
+      <div class="profile-actions"><button class="btn" onclick="saveProjectForm()">💾 保存项目</button><button class="btn" onclick="cancelProjectForm()">取消</button></div>`;
+    return;
+  }
+  const p = s.p;
+  if (!p) { el.innerHTML = '<span class="empty">未选择项目</span>'; return; }
+  const statusLabel = p.status === 'done' ? '✅ 已收官' : p.status === 'archived' ? '📦 已归档' : '🟢 进行中';
+  el.innerHTML = `<div class="proj-head">
+    <div>
+      <div class="ptitle">🗂 ${esc(p.id)} · ${esc(p.title || '未命名项目')} <span class="badge ${p.status === 'done' ? 'ok' : (p.status === 'archived' ? '' : 'blue')}">${statusLabel}</span> ${p.paused ? '<span class="badge warn">⏸ 派发已暂停</span>' : ''}</div>
+      ${p.desc ? `<div class="pdesc">${esc(p.desc)}</div>` : ''}
+      <div class="pstat">完成 ${p.done_count}/${p.task_count}（${p.progress}%）${p.active_count ? ' · 进行中 ' + p.active_count : ''}${p.queued_count ? ' · 排队 ' + p.queued_count : ''}${p.staged_count ? ' · 暂存 ' + p.staged_count : ''} · 模型成员 ${(p.agents || []).length} 个</div>
+      <div class="proj-models"><span class="k" style="color:var(--muted);font-size:12px">本项目模型列表：</span>${(p.agents || []).map(a => `<span class="chip ${a === p.lead ? 'warn' : ''}">${a === p.lead ? '👑 ' : ''}${esc(a)}</span>`).join('') || '<span class="k">—</span>'}</div>
+      <div class="pstat">👑 主导模型：<b>${esc(p.lead || '未指定')}</b>（由开发者选择） ｜ 对应的主导模型提示词：<code>${esc(LEAD_PROMPT_FILE[p.lead] || 'prompts（主导模型提示词）/LEAD_PROMPT_<模型>.md')}</code></div>
+      <div class="bar" style="max-width:420px"><i style="width:${Math.max(0, Math.min(100, p.progress || 0))}%"></i></div>
+    </div>
+    <div class="profile-actions" style="margin-top:0"><button class="btn" onclick="startEditProject()">✏️ 编辑项目 / 模型列表 / 主导模型</button></div>
+  </div>`;
+}
+
+function curProject() {
+  return (lastProjects || []).find(p => p.id === selectedProject) || null;
+}
+
+// 按当前项目裁剪所有数据：每个项目只看到自己的模型列表 / 任务 / 汇报 / 消息 / 锁 / 开发者控制台
+function scopeOf(st) {
+  st = st || {};
+  const pid = selectedProject;
+  const projects = st.projects || [];
+  const p = projects.find(x => x.id === pid) || null;
+  const tasks = (st.tasks || []).filter(t => (t.project || '') === pid);
+  const taskIds = new Set(tasks.map(t => t.id));
+  // T-015：项目完全隔离 —— 只显示属于本项目的数据（不再混入全局/未归属项目的消息、汇报、文件锁）
+  const inScope = (x) => x.project === pid || !!(x.task && taskIds.has(x.task));
+  const msgs = (st.messages || []).filter(inScope);
+  const reps = (st.reports || []).filter(inScope);
+  const locks = (st.locks || []).filter(l => l.project === pid || !!(l.task && taskIds.has(l.task)));
+  // T-014/T-015：每个项目独立的模型对话心跳与暂停/离线警示（数据在 data/projects/<pid>/，互不相通）
+  const agents = (st.agents_by_project && st.agents_by_project[pid]) || {};
+  const warnings = (st.warnings_by_project && st.warnings_by_project[pid]) || [];
+  const summons = (st.summons_by_project && st.summons_by_project[pid]) || (st.controls && st.controls.summons && st.controls.summons[pid]) || {};
+  return { st, p, pid, tasks, taskIds, msgs, reps, locks, agents, warnings, summons };
+}
+
+function renderTasks(tasks) {
+  const el = document.getElementById('tasks');
+  const sum = document.getElementById('task-sum');
+  tasks = tasks || [];
+  const done = tasks.filter(t => t.status === 'done').length;
+  const cancelled = tasks.filter(t => t.status === 'cancelled').length;
+  sum.innerHTML = (tasks.length ? `总进度 ${done}/${tasks.length}（${Math.round(done / tasks.length * 100)}%）${cancelled ? ` · ⛔ 已终止 ${cancelled}` : ''}` : '暂无任务') + ` ｜ 🗂 ${esc(selectedProject)}`;
+  if (!tasks.length) { el.innerHTML = '<div class="empty">当前项目下暂无任务（用 bus.mjs assign/task --project ' + esc(selectedProject) + ' 归属任务）</div>'; return; }
+  el.innerHTML = tasks.map(t => {
+    const st = TASK[t.status] || TASK.todo;
+    const cls = t.status === 'done' ? 'done' : (t.status === 'blocked' ? 'blocked' : (t.status === 'cancelled' ? 'cancelled' : (t.status === 'staged' ? 'staged' : '')));
+    const terminal = t.status === 'done' || t.status === 'cancelled';
+    const btnTerm = terminal ? '' : `<button class="btn danger" onclick="devAction('terminate_task','${esc(t.id)}','确认终止任务 ${esc(t.id)}？')">⛔ 终止任务</button>`;
+    const btnReopen = t.status === 'cancelled' ? `<button class="btn" onclick="devAction('reopen_task','${esc(t.id)}')">♻ 重新打开</button>` : '';
+    const btnPublish = t.status === 'staged' ? `<button class="btn" onclick="devAction('publish_staged','${esc(t.id)}')">📦 发布</button>` : '';
+    return `<div class="task">
+      <div class="task-top"><span class="tid">${esc(t.id)}</span><span>${esc(t.title || '')}</span>
+        <span class="badge ${st[1]}">${st[0]}</span>${t.project ? `<span class="badge">${esc(t.project)}</span>` : ''}<span class="towner">负责人：${esc(t.owner || '—')} ｜ ${t.progress}% ｜ 更新于 ${hhmmss(t.updated_at)}</span></div>
+      <div class="bar ${cls}"><i style="width:${Math.max(0, Math.min(100, t.progress))}%"></i></div>
+      ${t.note ? `<div class="tnote">${esc(t.note)}</div>` : ''}
+      ${(btnTerm || btnReopen || btnPublish) ? `<div class="task-actions">${btnPublish}${btnTerm}${btnReopen}</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderReports(reports) {
+  const el = document.getElementById('reports');
+  reports = (reports || []).slice(-10).reverse();
+  if (!reports.length) { el.innerHTML = '<div class="empty">暂无阶段汇报</div>'; return; }
+  el.innerHTML = reports.map(r => {
+    const key = r.id || (r.ts + r.text);
+    const isNew = !lastReps.has(key); lastReps.add(key);
+    return `<div class="item ${isNew ? 'flash' : ''}">
+      <div class="h"><b>${esc(r.from || 'system')}</b><span>${hhmmss(r.ts)}</span>${r.task ? `<span class="badge">${esc(r.task)}</span>` : ''}</div>
+      <div class="t">${esc(r.text)}</div></div>`;
+  }).join('');
+}
+
+function renderMessages(messages) {
+  const el = document.getElementById('messages');
+  messages = (messages || []).slice(-20).reverse();
+  if (!messages.length) { el.innerHTML = '<div class="empty">暂无消息</div>'; return; }
+  el.innerHTML = messages.map(m => {
+    const key = m.id || (m.ts + m.text);
+    const isNew = !lastMsgs.has(key); lastMsgs.add(key);
+    const kindCls = KINDS.has(m.kind) ? 'bad' : (m.kind === 'handoff' || m.kind === 'review' ? 'blue' : '');
+    return `<div class="item ${isNew ? 'flash' : ''}">
+      <div class="h"><b>${esc(m.from)} → ${esc(m.to)}</b><span class="badge ${kindCls}">${esc(m.kind || 'message')}${m.requires_reply ? ' · 需回复' : ''}</span>
+        ${m.task ? `<span class="badge">${esc(m.task)}</span>` : ''}<span>${hhmmss(m.ts)}</span></div>
+      <div class="t">${esc(m.text)}</div></div>`;
+  }).join('');
+}
+
+function renderLocks(locks) {
+  const el = document.getElementById('locks');
+  locks = locks || [];
+  if (!locks.length) { el.innerHTML = '<div class="empty">无进行中的文件锁</div>'; return; }
+  el.innerHTML = locks.map(l => `<div class="lock"><b>${esc(l.file)}</b><span>持有者：${esc(l.owner)}</span><span>任务：${esc(l.task || '—')}</span><span>剩余约 ${Math.max(0, Math.round((l.expires_ms - Date.now()) / 1000))} 秒</span></div>`).join('');
+}
+
+let editingAgent = null; // 正在编辑的模型 key；'__new__' 表示新增
+let editingDraft = null;
+let lastRoster = null;
+
+function joinField(arr) {
+  return Array.isArray(arr) ? arr.join('，') : (arr || '');
+}
+function startEditProfile(name) {
+  const m = (lastRoster && lastRoster.models && lastRoster.models[name]) || {};
+  editingAgent = name;
+  editingDraft = {
+    agent: name,
+    display_name: m.display_name || name,
+    strengths: joinField(m.strengths),
+    best_for: joinField(m.best_for),
+    avoid: joinField(m.avoid),
+    notes: m.notes || ''
+  };
+  renderRoster(lastRoster);
+}
+function startNewProfile() {
+  editingAgent = '__new__';
+  editingDraft = { agent: '', display_name: '', strengths: '', best_for: '', avoid: '', notes: '' };
+  renderRoster(lastRoster);
+}
+function cancelEditProfile() {
+  editingAgent = null;
+  editingDraft = null;
+  renderRoster(lastRoster);
+}
+function updateDraft(field, value) {
+  if (editingDraft) editingDraft[field] = value;
+}
+async function saveProfile() {
+  if (!editingDraft) return;
+  const key = editingAgent === '__new__' ? String(editingDraft.agent || '').trim() : editingAgent;
+  if (!key) { window.alert('请填写模型标识（字母/数字/下划线/短横线）'); return; }
+  const payload = {
+    agent: key,
+    display_name: editingDraft.display_name,
+    strengths: editingDraft.strengths,
+    best_for: editingDraft.best_for,
+    avoid: editingDraft.avoid,
+    notes: editingDraft.notes,
+    by: 'user'
+  };
+  try {
+    const res = await fetch('/api/roster', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const j = await res.json();
+    if (!j.ok) { window.alert('保存失败：' + (j.error || ('HTTP ' + res.status))); return; }
+    editingAgent = null;
+    editingDraft = null;
+  } catch (e) {
+    window.alert('保存失败：' + e.message);
+  }
+  tick();
+}
+
+function profileEditorCard(name, title, d) {
+  return `<div class="card editing">
+    <div class="profile-name">${esc(title)} <span class="badge warn">编辑中</span></div>
+    ${name === '__new__' ? `<div class="field"><span class="k">模型标识（必填，如 gemini / doubao / chatgpt）</span><input class="inp" value="${esc(d.agent)}" oninput="updateDraft('agent', this.value)" placeholder="英文标识，无空格"></div>` : ''}
+    <div class="field"><span class="k">显示名</span><input class="inp" value="${esc(d.display_name)}" oninput="updateDraft('display_name', this.value)" placeholder="如 Antigravity-Gemini"></div>
+    <div class="field"><span class="k">核心优势（逗号 / 顿号分隔）</span><input class="inp" value="${esc(d.strengths)}" oninput="updateDraft('strengths', this.value)" placeholder="如 代码实现，架构设计"></div>
+    <div class="field"><span class="k">最适合（逗号 / 顿号分隔）</span><input class="inp" value="${esc(d.best_for)}" oninput="updateDraft('best_for', this.value)" placeholder="如 重构，算法，文档"></div>
+    <div class="field"><span class="k">避免 / 不适合（逗号 / 顿号分隔）</span><input class="inp" value="${esc(d.avoid)}" oninput="updateDraft('avoid', this.value)" placeholder="如 长时间网页操作"></div>
+    <div class="field"><span class="k">备注</span><textarea class="inp" rows="2" oninput="updateDraft('notes', this.value)" placeholder="其他说明（可选）">${esc(d.notes)}</textarea></div>
+    <div class="profile-actions"><button class="btn" onclick="saveProfile()">💾 保存画像</button><button class="btn" onclick="cancelEditProfile()">取消</button></div>
+  </div>`;
+}
+
+function renderRoster(roster) {
+  lastRoster = roster || lastRoster || { models: {} };
+  const el = document.getElementById('roster');
+  const allModels = Object.entries((lastRoster && lastRoster.models) || {});
+  const allow = new Set((curProject() && curProject().agents) || []);
+  const models = allow.size ? allModels.filter(([name]) => allow.has(name)) : allModels;
+  const cards = [];
+  if (editingAgent === '__new__' && editingDraft) cards.push(profileEditorCard('__new__', '新增模型画像', editingDraft));
+  for (const [name, m] of models) {
+    if (editingAgent === name && editingDraft) {
+      cards.push(profileEditorCard(name, name, editingDraft));
+      continue;
+    }
+    const filled = (m.strengths && m.strengths.length) || (m.best_for && m.best_for.length);
+    const chips = arr => (arr && arr.length) ? arr.map(x => `<span class="chip">${esc(x)}</span>`).join('') : '<span class="k">—</span>';
+    const avoid = (m.avoid && m.avoid.length) ? m.avoid.map(x => `<span class="chip bad">${esc(x)}</span>`).join('') : '<span class="k">—</span>';
+    cards.push(`<div class="card">
+      <div class="profile-name">${esc(name)} <span class="badge blue">${esc(m.display_name || name)}</span> ${(curProject() && curProject().lead === name) ? '<span class="badge lead">👑 主导模型</span>' : ''} ${filled ? '' : '<span class="badge warn">待用户填写</span>'}</div>
+      <div class="profile-line"><span class="k">核心优势</span>${chips(m.strengths)}</div>
+      <div class="profile-line"><span class="k">最适合</span>${chips(m.best_for)}</div>
+      <div class="profile-line"><span class="k">避免</span>${avoid}</div>
+      ${m.notes ? `<div class="profile-note">备注：${esc(m.notes)}</div>` : ''}
+      <div class="profile-note">来源：${esc(m.updated_by || 'pending')}${m.updated_at ? ' @ ' + hhmmss(m.updated_at) : ''}</div>
+      <div class="profile-actions"><button class="btn" onclick="startEditProfile('${esc(name)}')">✏️ 编辑</button></div>
+    </div>`);
+  }
+  if (!cards.length) { el.innerHTML = '<div class="card empty">尚未初始化模型画像（点击上方「➕ 新增模型画像」或运行 node collab-kit/bus.mjs profile init）</div>'; return; }
+  el.innerHTML = cards.join('');
+}
+
+function renderBlockers(messages) {
+  const el = document.getElementById('blockers');
+  const b = (messages || []).filter(m => KINDS.has(m.kind)).slice(-6).reverse();
+  if (!b.length) { el.innerHTML = '<div class="empty">无阻塞，无需裁决事项</div>'; return; }
+  el.innerHTML = b.map(m => `<div class="item"><div class="h"><b>${esc(m.from)}</b><span class="badge bad">${esc(m.kind)}</span><span>${hhmmss(m.ts)}</span></div><div class="t">${esc(m.text)}</div></div>`).join('');
+}
+
+// T-016：独立的「关闭协作体」选项 —— 停止 Hub 服务并展示已关闭页面
+async function closePlatform() {
+  if (platformClosed) return;
+  const ok = window.confirm('确定要关闭协作体吗？\n\n将停止 Hub 服务（实时看板、自动派发、保存任务审查等后台功能会一并停止），各模型对话与项目数据仍安全保存在磁盘。\n下次双击项目根目录「打开协作体.cmd」即可重新开启。');
+  if (!ok) return;
+  platformClosed = true;
+  try {
+    await fetch('/api/control', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'shutdown_hub', by: 'developer', project: selectedProject || '' }) });
+  } catch (e) { /* hub may close connection immediately */ }
+  document.title = '协作体已关闭';
+  document.body.innerHTML = `<div class="closed-screen"><div class="closed-box"><div class="closed-ico">⏹</div><div class="closed-title">协作体已关闭</div><div class="closed-sub">Hub 服务已停止，看板不再刷新。<br>各项目数据与模型进度已保存在磁盘，下次可继续。<br>重新开启：双击项目根目录的 <code>打开协作体.cmd</code>，或运行 <code>node collab-kit\\launch.mjs</code>。<br>也可以直接关闭此浏览器页面。</div></div></div>`;
+}
+
+async function tick() {
+  if (platformClosed) return;
+  try {
+    const res = await fetch('/api/state', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const st = await res.json();
+    lastState = st;
+    lastProjects = st.projects || [];
+    lastTasks = st.tasks || [];
+    renderProjectMenu(lastProjects);
+    const hasProject = !!selectedProject && lastProjects.some(p => p.id === selectedProject);
+    document.getElementById('proj-empty').style.display = (!hasProject && !projectCreating) ? '' : 'none';
+    document.getElementById('proj-view').style.display = (hasProject || projectCreating) ? '' : 'none';
+    if (projectCreating) {
+      // T-025：新建项目期间只显示表单 + 全新隔离看板预览；不渲染旧项目的警示/控制台/模型/任务
+      if (!document.getElementById('proj-hero').querySelector('.inp')) renderHero(null);
+      renderCreatePreview();
+      applyProjectModeView();
+    } else if (hasProject) {
+      const s = scopeOf(st);
+      if (!projectEditing) {
+        renderHero(s);
+      } else if (!document.getElementById('proj-hero').querySelector('.inp')) {
+        renderHero(s);
+      }
+      applyProjectModeView();
+      renderWarnings(s.warnings, s);
+      const latestSave = (st.latest_saves && st.latest_saves[selectedProject]) || null;
+      const saveReview = (st.save_review_by_project && st.save_review_by_project[selectedProject]) || null;
+      renderDevbar(st.controls, latestSave, s.tasks, s, saveReview);
+      renderAgents(s.agents, s);
+      renderTasks(s.tasks);
+      renderReports(s.reps);
+      renderMessages(s.msgs);
+      renderLocks(s.locks);
+      if (editingAgent) { lastRoster = st.roster; } else { renderRoster(st.roster); }
+      renderBlockers(s.msgs);
+      handleSaveToast(saveReview);
+    } else {
+      applyProjectModeView();
+      document.getElementById('warnings').style.display = 'none';
+    }
+    const curP = lastProjects.find(p => p.id === selectedProject);
+    document.getElementById('gen-at').textContent = projectCreating
+      ? `状态生成于 ${hhmmss(st.generated_at)}（新项目尚未创建）`
+      : `状态生成于 ${hhmmss(st.generated_at)}（本项目事件 ${curP ? (curP.events_count || 0) : 0} 条）`;
+    document.getElementById('conn').textContent = '已连接';
+    document.getElementById('live-dot').classList.remove('off');
+  } catch (e) {
+    document.getElementById('conn').innerHTML = '<span class="err">连接中断，重试中…</span>';
+    document.getElementById('live-dot').classList.add('off');
+  }
+}
+tick();
+setInterval(tick, 1500);
+</script>
+</body>
+</html>
