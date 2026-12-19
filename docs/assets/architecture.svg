@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-label="Agent Collab Hub 架构图">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="100%" stop-color="#111b35"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4f8cff"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>
+      .t { font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif; fill: #eaf0ff; }
+      .muted { fill: #93a4c8; }
+      .box { fill: #141d36; stroke: #2c3e68; stroke-width: 1.5; rx: 16; }
+      .pill { rx: 999; }
+      .label { font-size: 18px; font-weight: 700; }
+      .sub { font-size: 13px; }
+      .tiny { font-size: 12px; }
+      .line { stroke: #4f8cff; stroke-width: 2.5; stroke-dasharray: 7 6; opacity: .85; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="620" fill="url(#bg)"/>
+  <circle cx="1030" cy="80" r="190" fill="#4f8cff" opacity=".10"/>
+  <circle cx="140" cy="540" r="220" fill="#8b5cf6" opacity=".10"/>
+
+  <text x="60" y="64" class="t" font-size="30" font-weight="800">Agent Collab Hub · 跨平台多智能体协作架构</text>
+  <text x="60" y="94" class="t muted" font-size="15">每个模型仍是各自平台的一个对话，通过本地零依赖协作总线组成一个有主导者、有分工的团队</text>
+
+  <!-- left: platforms -->
+  <rect x="56" y="130" width="248" height="88" class="box"/>
+  <text x="80" y="164" class="t label">豆包 Doubao</text>
+  <text x="80" y="190" class="t muted sub">🎬 视频生成 · 中文 · 多模态</text>
+
+  <rect x="56" y="232" width="248" height="88" class="box"/>
+  <text x="80" y="266" class="t label">Antigravity-Gemini</text>
+  <text x="80" y="292" class="t muted sub">🛠 本地终端 · 跨文件重构</text>
+
+  <rect x="56" y="334" width="248" height="88" class="box"/>
+  <text x="80" y="368" class="t label">ChatGPT</text>
+  <text x="80" y="394" class="t muted sub">📝 方案评审 · 文案 · 验收</text>
+
+  <rect x="56" y="436" width="248" height="88" class="box"/>
+  <text x="80" y="470" class="t label">DeepSeek Harness</text>
+  <text x="80" y="496" class="t muted sub">🔍 深度推理 · 疑难定位</text>
+
+  <!-- arrows to bus -->
+  <path d="M304 174 C 360 174, 360 300, 420 300" class="line"/>
+  <path d="M304 276 C 360 276, 370 300, 420 300" class="line"/>
+  <path d="M304 378 C 360 378, 370 320, 420 310" class="line"/>
+  <path d="M304 480 C 380 480, 360 330, 420 318" class="line"/>
+  <text x="322" y="330" class="t muted tiny" transform="rotate(-38 322 330)">CLI · HTTP API · MCP · heartbeat</text>
+
+  <!-- center bus -->
+  <rect x="420" y="190" width="360" height="230" rx="22" fill="#0f1a34" stroke="url(#accent)" stroke-width="2.5" filter="url(#glow)"/>
+  <text x="600" y="232" text-anchor="middle" class="t label" font-size="21">collab-kit 协作总线</text>
+  <text x="600" y="256" text-anchor="middle" class="t muted sub">纯 Node.js · 零第三方依赖 · 本地优先</text>
+
+  <rect x="446" y="276" width="150" height="40" rx="10" fill="#17264a"/>
+  <text x="521" y="301" text-anchor="middle" class="t tiny">events.jsonl 事件溯源</text>
+  <rect x="604" y="276" width="150" height="40" rx="10" fill="#17264a"/>
+  <text x="679" y="301" text-anchor="middle" class="t tiny">项目隔离 P-1 / P-2</text>
+  <rect x="446" y="324" width="150" height="40" rx="10" fill="#17264a"/>
+  <text x="521" y="349" text-anchor="middle" class="t tiny">自动派发 · 优先级/依赖</text>
+  <rect x="604" y="324" width="150" height="40" rx="10" fill="#17264a"/>
+  <text x="679" y="349" text-anchor="middle" class="t tiny">保存审查 · 恢复 · 召唤</text>
+  <rect x="446" y="372" width="150" height="34" rx="10" fill="#1a2b52"/>
+  <text x="521" y="394" text-anchor="middle" class="t tiny">心跳 · 收件箱 · 共享记忆</text>
+  <rect x="604" y="372" width="150" height="34" rx="10" fill="#1a2b52"/>
+  <text x="679" y="394" text-anchor="middle" class="t tiny">文件锁 · 验收证据 · 返工</text>
+
+  <!-- right: dashboard & orchestration -->
+  <path d="M780 300 C 830 300, 830 250, 876 250" class="line"/>
+  <path d="M780 310 C 830 310, 830 390, 876 390" class="line"/>
+
+  <rect x="876" y="150" width="268" height="200" class="box"/>
+  <text x="900" y="186" class="t label">🖥️ 实时看板（127.0.0.1:47823）</text>
+  <text x="900" y="216" class="t muted sub">项目一级菜单（完全隔离）</text>
+  <text x="900" y="240" class="t muted sub">模型在线 / 正在工作 / 停止警示</text>
+  <text x="900" y="264" class="t muted sub">任务看板 · 汇报 · 消息</text>
+  <text x="900" y="288" class="t muted sub">模型画像在线编辑</text>
+  <text x="900" y="312" class="t muted sub">控制台：保存 / 恢复 / 终止 / 召唤</text>
+
+  <rect x="876" y="372" width="268" height="152" class="box"/>
+  <text x="900" y="406" class="t label">👑 主导模型 LEAD</text>
+  <text x="900" y="432" class="t muted sub">持续沟通定方向 · 按画像分派任务</text>
+  <text x="900" y="456" class="t muted sub">亲自承担擅长任务 · 不只听令不干活</text>
+  <text x="900" y="480" class="t muted sub">整合验收 · 批评改进 · 具体鼓励</text>
+  <text x="900" y="504" class="t muted sub">离线查因 · 接管 · 主动召唤</text>
+
+  <!-- bottom strip -->
+  <rect x="56" y="552" width="1088" height="38" rx="19" fill="#0d1730" stroke="#263a66"/>
+  <text x="600" y="576" text-anchor="middle" class="t muted tiny">事件溯源 · 原子写入 · 项目独立数据目录 data/projects/&lt;项目&gt;/ · 无 API Key 依赖 · MCP Server（20 工具） · Antigravity 插件 · 98 条自动化测试</text>
+</svg>
