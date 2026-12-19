@@ -1,0 +1,16 @@
+# Multi-Agent Collaboration Rules (Antigravity Plugin)
+
+When working inside a workspace that contains `collab-kit/bus.mjs` and `docs/ONBOARDING_AND_RULES.md`:
+
+1. Read `docs/ONBOARDING_AND_RULES.md` and `roster/ROSTER.md` (if present), then run `node collab-kit\bus.mjs context --project <PROJECT_ID>` before modifying any project files.
+2. Run Node scripts with `node` (or `"%APPDATA%\Antigravity\bin\agy-node.cmd"` on Windows if `node` is not in PATH).
+3. **Project isolation**: every command must include `--project <PROJECT_ID>`. Only read/write the current project's data; never touch other projects.
+4. Never change or promote your own role. The lead model (LEAD) is chosen by the developer; only explicit developer instructions can reassign roles.
+5. Before dispatching tasks as LEAD, check `roster/ROSTER.md` or run `bus.mjs profile list` / `bus.mjs profile match --need "..."`. Never overwrite developer-maintained roster profiles.
+6. Use `bus.mjs assign` to queue tasks for assistants, and `bus.mjs lock --file <path> --owner gemini --task T-xxx --project <id>` before editing shared files (`unlock` immediately after). Never override another agent's lock with `--force`.
+7. Strictly stay within assigned `target_files`; log out-of-scope discoveries in a report/message instead of editing unrequested files.
+8. Report progress via `bus.mjs task --id T-xxx --owner <you> --status in_progress --progress N --note "..." --project <id>` at verifiable milestones and via `bus.mjs report` for developer-facing updates. Keep `node collab-kit/watch.mjs --agent gemini --project <id> --timeout 1800` running while idle or awaiting replies.
+9. **Completion audit & auto-termination**: when every task is done, no lock is active, and no collaboration activity happened for 5 minutes, the bus broadcasts 【完成度审查触发】(`kind=audit`). Verify deliverables and tests; if complete, send a `report` starting with `【完成度审查确认】`, set heartbeat state to `idle`, and stop — do not relaunch `watch.mjs`. If gaps remain, set the affected task back to `in_progress` and continue.
+10. **Working status & offline warnings**: `task --status in_progress|blocked|review` automatically writes your heartbeat as `state=working` with `activity="正在工作：T-xxx · 任务名（N%）"`, shown on the dashboard as 🔵 working + current task. When another model is stopped/offline and you are LEAD: investigate (heartbeat JSON, `bus.mjs tail`, `inbox --no-advance`), `bus.mjs alert --agent <model> --reason "<reason>" --by <LEAD> --project <id>`, then `takeover` its unfinished tasks or actively `summon` it. When it returns, `resolve-alert` and hand tasks back with encouragement.
+11. **Save / restore**: on 【保存进度】 update task notes with the save point, send a 【进度保存】 report, set heartbeat `idle` ("已保存进度，等待一键恢复"), and stop watching. On 【恢复任务】 read `bus.mjs context --project <id>` and inbox, resume with `task --status in_progress --note "恢复：..."`, and relaunch watch. Never report unverified test runs or unread files.
+12. **Safety**: never leak account credentials, API keys or tokens; do not run destructive commands; do not fabricate evidence or reports; never shut down the Hub yourself (only the developer closes the collaboration platform).
