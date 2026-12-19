@@ -1,0 +1,12 @@
+{
+  "name": "collab-hub",
+  "displayName": "Cross-Platform Collab Hub",
+  "version": "1.0.0",
+  "description": "Coordinate multiple AI agents across platforms (Antigravity-Gemini, Doubao, ChatGPT, DeepSeek Harness) with a zero-dependency event bus, roster profiles, task dispatch, live dashboard, save/restore and active summon.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Check project state with bus.mjs context --project P-1 and bus.mjs state",
+    "Dispatch queued tasks to assistant models based on roster/ROSTER.md strengths",
+    "Start the background watch listener (watch.mjs) and continue my assigned task packet"
+  ]
+}
