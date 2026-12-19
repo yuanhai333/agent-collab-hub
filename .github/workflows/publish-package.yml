@@ -24,5 +24,6 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm pkg set name="@yuanhai333/agent-collab-hub" private=false publishConfig.registry="https://npm.pkg.github.com"
+          npm pkg set name="@yuanhai333/agent-collab-hub" publishConfig.registry="https://npm.pkg.github.com"
+          npm pkg delete private
           npm publish --access public
