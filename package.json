@@ -1,0 +1,29 @@
+{
+  "name": "agent-collab-hub",
+  "version": "1.0.0",
+  "description": "Cross-platform multi-agent collaboration hub: let Antigravity-Gemini, Doubao, ChatGPT and DeepSeek Harness work as one team with a zero-dependency event bus, live dashboard, project isolation, save/restore and active summon.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node collab-kit/launch.mjs",
+    "hub": "node collab-kit/hub.mjs",
+    "test": "node --test collab-kit/tests/*.test.mjs",
+    "doctor": "node collab-kit/bus.mjs doctor"
+  },
+  "keywords": [
+    "multi-agent",
+    "ai-agents",
+    "collaboration",
+    "orchestration",
+    "mcp",
+    "doubao",
+    "chatgpt",
+    "gemini",
+    "deepseek",
+    "zero-dependency"
+  ]
+}
